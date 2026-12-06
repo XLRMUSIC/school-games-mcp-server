@@ -37,13 +37,15 @@ function evaluateBoard(chess: Chess, perspective: "w" | "b"): number {
     for (let c = 0; c < 8; c++) {
       const sq = board[r][c];
       if (!sq) continue;
+      const isInnerCenter = r >= 3 && r <= 4 && c >= 3 && c <= 4;
+      const isOuterCenter = r >= 2 && r <= 5 && c >= 2 && c <= 5;
       const centerBonus =
-        (sq.type === "p" || sq.type === "n") &&
-        r >= 2 &&
-        r <= 5 &&
-        c >= 2 &&
-        c <= 5
-          ? 15
+        sq.type === "p" || sq.type === "n"
+          ? isInnerCenter
+            ? 25
+            : isOuterCenter
+              ? 8
+              : 0
           : 0;
       const val = (PIECE_VALUE[sq.type] ?? 0) + centerBonus;
       score += sq.color === perspective ? val : -val;
