@@ -12,10 +12,10 @@
 5. **Сапёр** (`minesweeper_start`, `minesweeper_action`) — `easy` / `medium` / `hard`, первый клик всегда безопасный, флажки и `chord`.
 
 ### Словесные и на смекалку
-6. **5 букв / Wordle** (`wordle_start`, `wordle_guess`) — русский и английский словари, 6 попыток, точная раскраска `🟩🟨⬛`.
-7. **Виселица** (`hangman_start`, `hangman_guess`) — 6 категорий слов (`animals`, `games`, `movies`, `science`, `countries`, `food`).
-8. **Быки и коровы** (`bulls_start`, `bulls_guess`) — угадай число из 4 или 5 уникальных цифр.
-9. **Викторина** (`quiz_start`, `quiz_answer`) — вопросы по играм, IT, кино и науке со стриками и комбо-очками.
+6. **5 букв / Wordle** (`wordle_start`, `wordle_guess`) — 2 500+ русских и 3 700+ английских слов с антиповтором + режим `custom_secret`, где ChatGPT сам загадывает слово.
+7. **Виселица** (`hangman_start`, `hangman_guess`) — 6 категорий + общий словарь (3 000+ существительных) + `custom_secret` от ChatGPT.
+8. **Быки и коровы** (`bulls_start`, `bulls_guess`) — угадай число из 4 или 5 уникальных цифр (+ `custom_secret`).
+9. **Викторина** (`quiz_start`, `quiz_answer`) — встроенный банк вопросов + режим `custom_questions`, где ChatGPT придумывает бесконечные квизы на любую тему!
 
 ### Карманная D&D RPG
 10. **Текстовая RPG** (`rpg_new_character`, `rpg_roll`, `rpg_combat_start`, `rpg_combat_action`, `rpg_update`) — ChatGPT ведёт сюжет как Мастер, а сервер хранит HP/MP/золото/инвентарь/квесты, считает честные броски кубиков `d20` и проводит пошаговые бои.

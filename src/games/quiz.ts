@@ -1,26 +1,73 @@
 import { QUIZ_BANK } from "../data/quizBank.js";
 import type { QuizQuestionItem, QuizState } from "../store/types.js";
 
+export interface CustomQuizInputItem {
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  explanation?: string;
+}
+
 export function createQuiz(options: {
   category?: "mix" | "games" | "it" | "movies" | "science";
   count?: number;
+  customCategory?: string;
+  customQuestions?: CustomQuizInputItem[];
+  pickQuestion?: (pool: readonly QuizQuestionItem[]) => QuizQuestionItem;
 } = {}): QuizState {
+  if (options.customQuestions && options.customQuestions.length > 0) {
+    const questions: QuizQuestionItem[] = options.customQuestions.map((q, i) => ({
+      id: `custom-${i + 1}`,
+      category: options.customCategory?.trim() || "От ChatGPT",
+      question: q.question,
+      options: q.options,
+      correctIndex: Math.min(3, Math.max(0, Math.floor(q.correctIndex))),
+      explanation: q.explanation?.trim() || "",
+    }));
+    return {
+      kind: "quiz",
+      category: options.customCategory?.trim() || "От ChatGPT",
+      questions,
+      currentIndex: 0,
+      score: 0,
+      streak: 0,
+      bestStreak: 0,
+      correctCount: 0,
+      status: "playing",
+    };
+  }
+
   const category = options.category ?? "mix";
   const pool =
     category === "mix"
       ? [...QUIZ_BANK]
       : QUIZ_BANK.filter((q) => q.category === category);
 
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
+  const count = Math.min(pool.length, Math.max(1, options.count ?? 5));
+  let selected: QuizQuestionItem[];
+
+  if (options.pickQuestion) {
+    const chosen: QuizQuestionItem[] = [];
+    const chosenIds = new Set<string>();
+    for (let i = 0; i < count; i++) {
+      const remaining = pool.filter((q) => !chosenIds.has(q.id));
+      const item = options.pickQuestion(remaining);
+      chosen.push(item);
+      chosenIds.add(item.id);
+    }
+    selected = chosen;
+  } else {
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    selected = pool.slice(0, count);
   }
 
-  const count = Math.min(pool.length, Math.max(1, options.count ?? 5));
   return {
     kind: "quiz",
     category,
-    questions: pool.slice(0, count),
+    questions: selected,
     currentIndex: 0,
     score: 0,
     streak: 0,

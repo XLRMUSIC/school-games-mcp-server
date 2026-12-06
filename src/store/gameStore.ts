@@ -90,6 +90,7 @@ export interface GameStoreOptions {
  */
 export class GameStore {
   private readonly sessions = new Map<string, GameSession>();
+  private readonly recentPicks = new Map<string, string[]>();
   private readonly maxSessions: number;
   private readonly ttlMs: number;
 
@@ -154,6 +155,35 @@ export class GameStore {
     this.pruneExpired();
     const all = Array.from(this.sessions.values()).reverse();
     return kind ? all.filter((s) => s.state.kind === kind) : all;
+  }
+
+  /**
+   * Pick a random item from pool while avoiding recently picked keys in memory.
+   */
+  pickWithoutRepeat<T>(
+    bucket: string,
+    pool: readonly T[],
+    memoryLimit = 250,
+    keyFn: (item: T) => string = (item) => String(item)
+  ): T {
+    if (pool.length === 0) {
+      throw new Error(`Empty pool for bucket "${bucket}"`);
+    }
+    const recent = this.recentPicks.get(bucket) ?? [];
+    const recentSet = new Set(recent);
+    let candidates = pool.filter((item) => !recentSet.has(keyFn(item)));
+    if (candidates.length === 0) {
+      // Pool exhausted — reset ring buffer and pick freely
+      this.recentPicks.set(bucket, []);
+      candidates = [...pool];
+    }
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    const updated = [...(this.recentPicks.get(bucket) ?? []), keyFn(chosen)];
+    if (updated.length > Math.min(memoryLimit, Math.max(1, pool.length - 1))) {
+      updated.shift();
+    }
+    this.recentPicks.set(bucket, updated);
+    return chosen;
   }
 
   private pruneExpired(): void {

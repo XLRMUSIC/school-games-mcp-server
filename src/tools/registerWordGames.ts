@@ -15,18 +15,36 @@ export function registerWordGameTools(server: McpServer, store: GameStore): void
     {
       title: "Начать 5 букв (Wordle)",
       description:
-        "Загадывает слово из 5 букв (на русском или английском). У тебя 6 попыток. Загаданное слово скрыто на сервере.",
+        "Загадывает слово из 5 букв (RU — 2500+ слов, EN — 3500+ слов). По умолчанию слово выбирает сервер (скрыто от ChatGPT), но при желании ChatGPT может передать custom_secret, чтобы загадать своё слово.",
       inputSchema: z
         .object({
           lang: z.enum(["ru", "en"]).default("ru").describe("Язык слова: 'ru' или 'en'"),
+          custom_secret: z
+            .string()
+            .min(5)
+            .max(5)
+            .optional()
+            .describe("Опционально: своё 5-буквенное слово, которое загадает ChatGPT"),
         })
         .strict(),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ lang }) => {
-      const state = createWordle({ lang });
-      const id = store.createSession(state);
-      return formatGameOutput(id, state, `🟩 Слово из 5 букв (${lang.toUpperCase()}) загадано!`);
+    async ({ lang, custom_secret }) => {
+      try {
+        const state = createWordle({
+          lang,
+          forcedSecret: custom_secret,
+          pickWord: (pool) => store.pickWithoutRepeat(`wordle_${lang}`, pool, 500),
+        });
+        const id = store.createSession(state);
+        return formatGameOutput(
+          id,
+          state,
+          `🟩 Слово из 5 букв (${lang.toUpperCase()}) загадано!`
+        );
+      } catch (err) {
+        return errResult((err as Error).message);
+      }
     }
   );
 
@@ -64,23 +82,49 @@ export function registerWordGameTools(server: McpServer, store: GameStore): void
     {
       title: "Начать Виселицу",
       description:
-        "Загадывает слово по теме (animals, games, movies, science, countries, food или random).",
+        "Загадывает слово из тем (animals, games, movies, science, countries, food), из большого словаря (dictionary — 3000+ слов) или random. Также ChatGPT может сам загадать слово через custom_secret и custom_category.",
       inputSchema: z
         .object({
           category: z
-            .enum(["random", "animals", "games", "movies", "science", "countries", "food"])
+            .enum(["random", "dictionary", "animals", "games", "movies", "science", "countries", "food"])
             .default("random")
-            .describe("Тематика слова"),
+            .describe("Тематика или 'dictionary' (большой словарь)"),
+          custom_secret: z
+            .string()
+            .min(2)
+            .max(30)
+            .optional()
+            .describe("Опционально: своё слово (без пробелов), которое загадывает ChatGPT"),
+          custom_category: z
+            .string()
+            .min(1)
+            .max(40)
+            .optional()
+            .describe("Название темы/подсказки для custom_secret (например, 'Аниме' или 'Физика')"),
         })
         .strict(),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ category }) => {
-      const state = createHangman({
-        category: category === "random" ? undefined : category,
-      });
-      const id = store.createSession(state);
-      return formatGameOutput(id, state, "🪢 Виселица началась! Называй букву или слово целиком.");
+    async ({ category, custom_secret, custom_category }) => {
+      try {
+        const state = createHangman({
+          category: custom_secret
+            ? custom_category
+            : category === "random"
+              ? undefined
+              : category,
+          forcedSecret: custom_secret,
+          pickWord: (pool, bucket) => store.pickWithoutRepeat(bucket, pool, 400),
+        });
+        const id = store.createSession(state);
+        return formatGameOutput(
+          id,
+          state,
+          "🪢 Виселица началась! Называй букву или слово целиком."
+        );
+      } catch (err) {
+        return errResult((err as Error).message);
+      }
     }
   );
 
@@ -88,7 +132,7 @@ export function registerWordGameTools(server: McpServer, store: GameStore): void
     "hangman_guess",
     {
       title: "Угадать букву или слово в Виселице",
-      description: "Проверить одну русскую букву или попытаться назвать всё слово целиком.",
+      description: "Проверить одну букву или попытаться назвать всё слово целиком.",
       inputSchema: z
         .object({
           game_id: z.string().min(3).describe("ID игры Виселица (hg-...)"),
@@ -117,18 +161,33 @@ export function registerWordGameTools(server: McpServer, store: GameStore): void
     "bulls_start",
     {
       title: "Начать Быки и коровы",
-      description: "Загадывает число из 4 или 5 неповторяющихся цифр.",
+      description:
+        "Загадывает число из 4 или 5 неповторяющихся цифр. По умолчанию число генерирует сервер, либо ChatGPT может задать своё через custom_secret.",
       inputSchema: z
         .object({
           digits: z.union([z.literal(4), z.literal(5)]).default(4).describe("Количество цифр: 4 или 5"),
+          custom_secret: z
+            .string()
+            .min(4)
+            .max(5)
+            .optional()
+            .describe("Опционально: своё число из уникальных цифр от ChatGPT"),
         })
         .strict(),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ digits }) => {
-      const state = createBullsAndCows({ digits });
-      const id = store.createSession(state);
-      return formatGameOutput(id, state, `🐂🐄 Число из ${digits} уникальных цифр загадано!`);
+    async ({ digits, custom_secret }) => {
+      try {
+        const state = createBullsAndCows({ digits, forcedSecret: custom_secret });
+        const id = store.createSession(state);
+        return formatGameOutput(
+          id,
+          state,
+          `🐂🐄 Число из ${digits} уникальных цифр загадано!`
+        );
+      } catch (err) {
+        return errResult((err as Error).message);
+      }
     }
   );
 
@@ -166,17 +225,48 @@ export function registerWordGameTools(server: McpServer, store: GameStore): void
     {
       title: "Начать Викторину",
       description:
-        "Запускает серию вопросов с 4 вариантами ответа и комбо-очками по категориям: mix, games, it, movies, science.",
+        "Запускает серию вопросов с 4 вариантами ответа и комбо-очками. Можно выбрать встроенную тему (mix, games, it, movies, science) или передать custom_questions от ChatGPT на любую тему!",
       inputSchema: z
         .object({
-          category: z.enum(["mix", "games", "it", "movies", "science"]).default("mix").describe("Тема вопросов"),
-          count: z.number().int().min(3).max(15).default(5).describe("Количество вопросов (3..15)"),
+          category: z.enum(["mix", "games", "it", "movies", "science"]).default("mix").describe("Встроенная тема вопросов"),
+          count: z.number().int().min(1).max(15).default(5).describe("Количество вопросов (1..15)"),
+          custom_category: z
+            .string()
+            .min(1)
+            .max(60)
+            .optional()
+            .describe("Название своей темы, если переданы custom_questions"),
+          custom_questions: z
+            .array(
+              z.object({
+                question: z.string().min(3).max(300),
+                options: z.tuple([z.string(), z.string(), z.string(), z.string()]),
+                correct_index: z.number().int().min(0).max(3).describe("Индекс правильного ответа (0..3)"),
+                explanation: z.string().max(300).optional(),
+              })
+            )
+            .min(1)
+            .max(15)
+            .optional()
+            .describe("Свой набор вопросов от ChatGPT на любую тему!"),
         })
         .strict(),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ category, count }) => {
-      const state = createQuiz({ category, count });
+    async ({ category, count, custom_category, custom_questions }) => {
+      const state = createQuiz({
+        category,
+        count,
+        customCategory: custom_category,
+        customQuestions: custom_questions?.map((q) => ({
+          question: q.question,
+          options: q.options,
+          correctIndex: q.correct_index,
+          explanation: q.explanation,
+        })),
+        pickQuestion: (pool) =>
+          store.pickWithoutRepeat(`quiz_${category}`, pool, 30, (q) => q.id),
+      });
       const id = store.createSession(state);
       return formatGameOutput(id, state, "🧠 Викторина началась!");
     }

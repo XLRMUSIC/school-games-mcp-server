@@ -172,5 +172,29 @@ describe("HTTP MCP server E2E", () => {
     await callTool("rpg_combat_start", { game_id: rpgId, preset: "goblin" });
     await callTool("rpg_combat_action", { game_id: rpgId, action: "attack" });
     await callTool("rpg_update", { game_id: rpgId, gold_delta: 20, add_item: "Ключ" });
+
+    // ChatGPT-authored custom word & quiz mode
+    const customWd = await callTool("wordle_start", { lang: "ru", custom_secret: "БАНАН" });
+    const customWdRes = await callTool("wordle_guess", {
+      game_id: customWd.structuredContent.game_id,
+      word: "БАНАН",
+    });
+    assert.ok(customWdRes.content[0].text.includes("Отгадано"));
+
+    const customQz = await callTool("quiz_start", {
+      custom_category: "Школа",
+      custom_questions: [
+        {
+          question: "Сколько будет 7 × 8?",
+          options: ["54", "56", "58", "64"],
+          correct_index: 1,
+        },
+      ],
+    });
+    const customQzRes = await callTool("quiz_answer", {
+      game_id: customQz.structuredContent.game_id,
+      answer: 2,
+    });
+    assert.ok(customQzRes.content[0].text.includes("Верно"));
   });
 });

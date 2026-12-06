@@ -30,10 +30,25 @@ export function createBullsAndCows(options: {
   forcedSecret?: string;
 } = {}): BullsAndCowsState {
   const digits = options.digits ?? 4;
+  let secret: string;
+  if (options.forcedSecret !== undefined) {
+    const cleaned = options.forcedSecret.trim();
+    const regex = new RegExp(`^\\d{${digits}}$`);
+    if (!regex.test(cleaned)) {
+      throw new Error(`Секретное число должно состоять из ${digits} цифр.`);
+    }
+    if (new Set(cleaned.split("")).size !== digits) {
+      throw new Error("Все цифры в секретном числе должны быть уникальными!");
+    }
+    secret = cleaned;
+  } else {
+    secret = generateUniqueDigits(digits);
+  }
+
   return {
     kind: "bulls_and_cows",
     digits,
-    secret: options.forcedSecret ?? generateUniqueDigits(digits),
+    secret,
     attempts: [],
     maxAttempts: digits === 4 ? 10 : 12,
     status: "playing",

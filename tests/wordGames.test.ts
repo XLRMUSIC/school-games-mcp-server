@@ -12,7 +12,14 @@ import {
   guessBullsAndCows,
   scoreBullsCows,
 } from "../src/games/bullsAndCows.js";
-import { createQuiz, answerQuiz, publicQuizSummary } from "../src/games/quiz.js";
+import {
+  createQuiz,
+  answerQuiz,
+  publicQuizSummary,
+} from "../src/games/quiz.js";
+import { RU_WORDLE_POOL, HANGMAN_DICTIONARY_POOL } from "../src/data/wordsRu.js";
+import { EN_WORDLE_POOL } from "../src/data/wordsEn.js";
+import { GameStore } from "../src/store/gameStore.js";
 
 describe("Wordle", () => {
   it("handles duplicate letters accurately without false yellows", () => {
@@ -81,5 +88,48 @@ describe("Quiz", () => {
     assert.equal(state.status, "finished");
     assert.equal(state.correctCount, 3);
     assert.ok(state.score >= 300);
+  });
+
+  it("supports custom ChatGPT-authored questions", () => {
+    const state = createQuiz({
+      customCategory: "Minecraft",
+      customQuestions: [
+        {
+          question: "Сколько блоков обсидиана нужно минимум для рамки портала в Незер?",
+          options: ["8", "10", "12", "14"],
+          correctIndex: 1,
+          explanation: "Углы можно не ставить — минимум 10 блоков.",
+        },
+      ],
+    });
+    assert.equal(state.category, "Minecraft");
+    assert.equal(state.questions.length, 1);
+    answerQuiz(state, 2);
+    assert.equal(state.correctCount, 1);
+    assert.equal(state.status, "finished");
+  });
+});
+
+describe("Expanded dictionaries and anti-repeat", () => {
+  it("provides thousands of RU/EN words and avoids recent repeats", () => {
+    assert.ok(RU_WORDLE_POOL.length >= 2400);
+    assert.ok(EN_WORDLE_POOL.length >= 3000);
+    assert.ok(HANGMAN_DICTIONARY_POOL.length >= 2500);
+
+    const store = new GameStore();
+    const tinyPool = ["АЛЬФА", "БЕТТА", "ГАММА"];
+    const picked = new Set<string>();
+    for (let i = 0; i < 3; i++) {
+      picked.add(store.pickWithoutRepeat("test_pool", tinyPool, 5));
+    }
+    assert.equal(picked.size, 3);
+  });
+
+  it("validates custom secrets in Wordle, Hangman, and Bulls & Cows", () => {
+    assert.throws(() => createWordle({ lang: "ru", forcedSecret: "КОТ" }), /5 букв/i);
+    assert.throws(() => createBullsAndCows({ digits: 4, forcedSecret: "1123" }), /уникаль/i);
+    const hg = createHangman({ category: "Аниме", forcedSecret: "Наруто" });
+    assert.equal(hg.secret, "НАРУТО");
+    assert.equal(hg.category, "Аниме");
   });
 });

@@ -1,4 +1,7 @@
-import { HANGMAN_CATEGORIES_RU } from "../data/wordsRu.js";
+import {
+  HANGMAN_CATEGORIES_RU,
+  HANGMAN_DICTIONARY_POOL,
+} from "../data/wordsRu.js";
 import type { HangmanState } from "../store/types.js";
 
 const GALLOWS = [
@@ -18,6 +21,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   science: "Наука",
   countries: "Страны",
   food: "Еда",
+  dictionary: "Большой словарь",
 };
 
 function norm(s: string): string {
@@ -27,15 +31,43 @@ function norm(s: string): string {
 export function createHangman(options: {
   category?: string;
   forcedSecret?: string;
+  pickWord?: (pool: readonly string[], bucket: string) => string;
 } = {}): HangmanState {
+  if (options.forcedSecret) {
+    const secret = norm(options.forcedSecret);
+    if (!/^[А-ЯA-Z]{2,30}$/.test(secret)) {
+      throw new Error(
+        `Секретное слово для Виселицы должно содержать от 2 до 30 букв без пробелов (получено: "${options.forcedSecret}").`
+      );
+    }
+    return {
+      kind: "hangman",
+      category: options.category?.trim() || "От ChatGPT",
+      secret,
+      guessed: [],
+      wrongCount: 0,
+      maxWrong: 6,
+      status: "playing",
+    };
+  }
+
   const keys = Object.keys(HANGMAN_CATEGORIES_RU);
   const category =
-    options.category && HANGMAN_CATEGORIES_RU[options.category]
-      ? options.category
-      : keys[Math.floor(Math.random() * keys.length)];
-  const pool = HANGMAN_CATEGORIES_RU[category];
-  const secret = options.forcedSecret
-    ? norm(options.forcedSecret)
+    options.category === "dictionary"
+      ? "dictionary"
+      : options.category && HANGMAN_CATEGORIES_RU[options.category]
+        ? options.category
+        : Math.random() < 0.5
+          ? "dictionary"
+          : keys[Math.floor(Math.random() * keys.length)];
+
+  const pool =
+    category === "dictionary"
+      ? HANGMAN_DICTIONARY_POOL
+      : HANGMAN_CATEGORIES_RU[category];
+
+  const secret = options.pickWord
+    ? options.pickWord(pool, `hangman_${category}`)
     : pool[Math.floor(Math.random() * pool.length)];
 
   return {
@@ -58,8 +90,8 @@ export function guessHangman(
   }
 
   const clean = norm(input);
-  if (!/^[А-Я]+$/.test(clean)) {
-    throw new Error("Вводи русскую букву или слово целиком кириллицей.");
+  if (!/^[А-ЯA-Z]+$/.test(clean)) {
+    throw new Error("Вводи букву или слово целиком (без цифр и пробелов).");
   }
 
   if (clean.length > 1) {

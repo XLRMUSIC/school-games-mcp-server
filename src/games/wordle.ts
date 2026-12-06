@@ -1,5 +1,5 @@
-import { CLEAN_RU_WORDLE_SECRETS } from "../data/wordsRu.js";
-import { CLEAN_EN_WORDLE_SECRETS } from "../data/wordsEn.js";
+import { RU_WORDLE_POOL } from "../data/wordsRu.js";
+import { EN_WORDLE_POOL } from "../data/wordsEn.js";
 import type { WordleState } from "../store/types.js";
 
 function normalizeWord(word: string, lang: "ru" | "en"): string {
@@ -10,12 +10,27 @@ function normalizeWord(word: string, lang: "ru" | "en"): string {
 export function createWordle(options: {
   lang?: "ru" | "en";
   forcedSecret?: string;
+  pickWord?: (pool: readonly string[]) => string;
 } = {}): WordleState {
   const lang = options.lang ?? "ru";
-  const pool = lang === "ru" ? CLEAN_RU_WORDLE_SECRETS : CLEAN_EN_WORDLE_SECRETS;
-  const secret = options.forcedSecret
-    ? normalizeWord(options.forcedSecret, lang)
-    : pool[Math.floor(Math.random() * pool.length)];
+  const pool = lang === "ru" ? RU_WORDLE_POOL : EN_WORDLE_POOL;
+
+  let secret: string;
+  if (options.forcedSecret) {
+    secret = normalizeWord(options.forcedSecret, lang);
+    const pattern = lang === "ru" ? /^[А-Я]{5}$/ : /^[A-Z]{5}$/;
+    if (!pattern.test(secret)) {
+      throw new Error(
+        lang === "ru"
+          ? `Секретное слово должно состоять ровно из 5 букв кириллицы (получено: "${options.forcedSecret}").`
+          : `Secret word must be exactly 5 English letters (got: "${options.forcedSecret}").`
+      );
+    }
+  } else {
+    secret = options.pickWord
+      ? options.pickWord(pool)
+      : pool[Math.floor(Math.random() * pool.length)];
+  }
 
   return {
     kind: "wordle",
