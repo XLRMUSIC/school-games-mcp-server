@@ -27,6 +27,19 @@ export function createApp(store: GameStore = new GameStore()): Express {
 
   app.use(express.json({ limit: "1mb" }));
 
+  // Request logger for diagnosing connector handshakes on Render
+  app.use((req: Request, res: Response, next) => {
+    const start = Date.now();
+    res.on("finish", () => {
+      if (req.path !== "/health") {
+        console.log(
+          `[HTTP] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${Date.now() - start}ms) accept="${req.headers.accept ?? ""}"`
+        );
+      }
+    });
+    next();
+  });
+
   // Lightweight health endpoint for Render & uptime bots (supports GET and HEAD)
   app.all("/health", (req: Request, res: Response) => {
     if (req.method === "HEAD") {
@@ -54,7 +67,7 @@ export function createApp(store: GameStore = new GameStore()): Express {
     );
   });
 
-  app.all("/mcp", async (req: Request, res: Response) => {
+  const handleMcpPost = async (req: Request, res: Response) => {
     if (authToken) {
       const header = req.headers.authorization;
       if (header !== `Bearer ${authToken}`) {
@@ -65,6 +78,12 @@ export function createApp(store: GameStore = new GameStore()): Express {
         });
         return;
       }
+    }
+
+    // Normalize Accept header for clients/proxies that send Accept: application/json or */*
+    const accept = (req.headers.accept || "").toLowerCase();
+    if (!accept.includes("application/json") || !accept.includes("text/event-stream")) {
+      req.headers.accept = "application/json, text/event-stream";
     }
 
     const transport = new StreamableHTTPServerTransport({
@@ -91,7 +110,22 @@ export function createApp(store: GameStore = new GameStore()): Express {
         });
       }
     }
-  });
+  };
+
+  const handleMcpMethodNotAllowed = (_req: Request, res: Response) => {
+    res
+      .status(405)
+      .set("Allow", "POST")
+      .json({
+        jsonrpc: "2.0",
+        error: { code: -32000, message: "Method not allowed. Use POST /mcp." },
+        id: null,
+      });
+  };
+
+  app.post(["/mcp", "/mcp/"], handleMcpPost);
+  app.get(["/mcp", "/mcp/"], handleMcpMethodNotAllowed);
+  app.delete(["/mcp", "/mcp/"], handleMcpMethodNotAllowed);
 
   return app;
 }

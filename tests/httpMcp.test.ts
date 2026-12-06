@@ -64,6 +64,36 @@ describe("HTTP MCP server E2E", () => {
     const preflight = await fetch(`${baseUrl}/mcp`, { method: "OPTIONS" });
     assert.ok(preflight.status === 200 || preflight.status === 204);
     assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
+
+    const mcpGet = await fetch(`${baseUrl}/mcp`, {
+      headers: { Accept: "text/event-stream" },
+    });
+    assert.equal(mcpGet.status, 405);
+  });
+
+  it("accepts POST /mcp with Accept: application/json only and valid OpenAI tool schemas", async () => {
+    const res = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 99,
+        method: "tools/list",
+        params: {},
+      }),
+    });
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as {
+      result: { tools: Array<{ name: string; inputSchema: Record<string, unknown> }> };
+    };
+    for (const tool of data.result.tools) {
+      assert.equal(tool.inputSchema.type, "object");
+      const json = JSON.stringify(tool.inputSchema);
+      assert.equal(json.includes('"items":['), false, `Tuple items found in ${tool.name}`);
+    }
   });
 
   it("handles initialize, tools/list, and tools/call statelessly", async () => {

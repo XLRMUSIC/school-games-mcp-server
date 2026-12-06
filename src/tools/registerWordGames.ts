@@ -165,7 +165,13 @@ export function registerWordGameTools(server: McpServer, store: GameStore): void
         "Загадывает число из 4 или 5 неповторяющихся цифр. По умолчанию число генерирует сервер, либо ChatGPT может задать своё через custom_secret.",
       inputSchema: z
         .object({
-          digits: z.union([z.literal(4), z.literal(5)]).default(4).describe("Количество цифр: 4 или 5"),
+          digits: z
+            .number()
+            .int()
+            .min(4)
+            .max(5)
+            .default(4)
+            .describe("Количество цифр: 4 или 5"),
           custom_secret: z
             .string()
             .min(4)
@@ -178,12 +184,13 @@ export function registerWordGameTools(server: McpServer, store: GameStore): void
     },
     async ({ digits, custom_secret }) => {
       try {
-        const state = createBullsAndCows({ digits, forcedSecret: custom_secret });
+        const d: 4 | 5 = digits === 5 ? 5 : 4;
+        const state = createBullsAndCows({ digits: d, forcedSecret: custom_secret });
         const id = store.createSession(state);
         return formatGameOutput(
           id,
           state,
-          `🐂🐄 Число из ${digits} уникальных цифр загадано!`
+          `🐂🐄 Число из ${d} уникальных цифр загадано!`
         );
       } catch (err) {
         return errResult((err as Error).message);
@@ -240,7 +247,10 @@ export function registerWordGameTools(server: McpServer, store: GameStore): void
             .array(
               z.object({
                 question: z.string().min(3).max(300),
-                options: z.tuple([z.string(), z.string(), z.string(), z.string()]),
+                options: z
+                .array(z.string())
+                .length(4)
+                .describe("Ровно 4 варианта ответа"),
                 correct_index: z.number().int().min(0).max(3).describe("Индекс правильного ответа (0..3)"),
                 explanation: z.string().max(300).optional(),
               })
@@ -260,7 +270,7 @@ export function registerWordGameTools(server: McpServer, store: GameStore): void
         customCategory: custom_category,
         customQuestions: custom_questions?.map((q) => ({
           question: q.question,
-          options: q.options,
+          options: q.options as [string, string, string, string],
           correctIndex: q.correct_index,
           explanation: q.explanation,
         })),
